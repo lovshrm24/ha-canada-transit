@@ -6,6 +6,7 @@ from .runs import RunLookup
 from .cards import Cards
 from .fleet import Fleet, EstimateView
 from .favorites import StopsView
+from .finder import FindView
 from .alerts import Alerts
 from .history import TravelHistory
 from .budget import get_budget, settings, DEFAULTS
@@ -63,14 +64,15 @@ async def fetch(hass, config):
         params = {"api-key": config["api_key"], "json-camel-case": "false"}
         if config.get("route"):
             params["route"] = config["route"]
-        if config.get("alert"):
+        if config.get("alert") or config.get("board"):
             # Include late services whose scheduled stop time has already passed.
             now = datetime.now(WINNIPEG)
             params.update(start=(now-timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),
                           end=(now+timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%S"))
         payload = await get(f"https://api.winnipegtransit.com/v4/stops/{config['stop']}/schedule.json", params)
         now = datetime.now(WINNIPEG)
-        result = departures(payload, now, limit=None if config.get("alert") else 15)
+        result = departures(payload, now, limit=None if config.get("alert") or config.get("board") else 15,
+                            board=bool(config.get("board")))
         history = hass.data.get("canada_transit_history")
         if history and result["departures"]:
             model = next((e.runtime_data.model for e in hass.config_entries.async_entries(DOMAIN)
@@ -118,6 +120,7 @@ async def async_setup(hass, config):
     hass.http.register_view(EstimateView(hass))
     stops = StopsView(hass,fetch)
     hass.http.register_view(stops)
+    hass.http.register_view(FindView(hass,stops))
     alerts = Alerts(hass, stops)
     await alerts.load()
     hass.data["canada_transit_alerts"] = alerts
@@ -129,7 +132,7 @@ async def async_setup(hass, config):
     ])
     await panel_custom.async_register_panel(
         hass, frontend_url_path="canada-transit", webcomponent_name="canada-transit-panel",
-        sidebar_title="Transit", sidebar_icon="mdi:bus", module_url=url+"?v=0150", embed_iframe=False,
+        sidebar_title="Transit", sidebar_icon="mdi:bus", module_url=url+"?v=0160", embed_iframe=False,
         require_admin=False)
     return True
 

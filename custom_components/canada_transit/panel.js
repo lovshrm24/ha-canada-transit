@@ -1,4 +1,5 @@
-import {Estimates,historyLabel} from "./map/estimates.js?v=0150";
+import {Finder} from "./map/finder.js?v=0160";
+import {Estimates,historyLabel} from "./map/estimates.js?v=0160";
 class CanadaTransitPanel extends HTMLElement {
   constructor() {
     super();
@@ -32,7 +33,7 @@ class CanadaTransitPanel extends HTMLElement {
     article:after{content:"";display:block;clear:both}
     article a{color:var(--primary-color);display:inline-block;padding:0}
     </style><header><button aria-label="Menu">☰</button>Winnipeg Transit<a target="_blank" rel="noopener noreferrer" hidden>Open WTLive ↗</a></header>
-    <nav></nav><div id="estimates" hidden></div><div id="fleet" style="overflow:auto" hidden></div><main><p>Configured stops · Scheduled movements, Winnipeg time. Garage refers to the run.</p>
+    <nav></nav><div id="finder" hidden></div><div id="estimates" hidden></div><div id="fleet" style="overflow:auto" hidden></div><main><p>Configured stops · Scheduled movements, Winnipeg time. Garage refers to the run.</p>
     <form><input aria-label="Stop number" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required placeholder="Stop number, e.g. 10641">
     <button type="submit" style="background:#006e68;color:white">Add stop</button></form>
     <p role="status"></p><div class="saved" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
@@ -53,13 +54,13 @@ class CanadaTransitPanel extends HTMLElement {
       this.loadStops({action:"add",stop:form.querySelector("input").value.trim()});
     };
     const frame=root.querySelector("iframe"), link=root.querySelector("a");
-    for(const [name,path] of Object.entries({"My stops":"","Estimates":"est","GPS map":"local","WTLive map":"tracker/routes/map/?Route=AllC","Bus tracker":"tracker/","Timetables":"timetables/","History":"history/"})){
+    for(const [name,path] of Object.entries({"My stops":"","Find a stop":"find","Estimates":"est","GPS map":"local","WTLive map":"tracker/routes/map/?Route=AllC","Bus tracker":"tracker/","Timetables":"timetables/","History":"history/"})){
       const btn=document.createElement("button");
       btn.textContent=name;
       if(path==="est")this.mapTab=btn;
       btn.classList.toggle("active",!path);
       btn.onclick=()=>{
-        root.querySelector(".active").classList.remove("active");
+        root.querySelector("nav .active").classList.remove("active");
         btn.classList.add("active");
         root.querySelector("main").hidden=!!path;
         this.local=path==="local";
@@ -68,6 +69,19 @@ class CanadaTransitPanel extends HTMLElement {
         const estimates=root.querySelector("#estimates");
         estimates.hidden=path!=="est";
         this.estimates?.stop();
+        const finder=root.querySelector("#finder");
+        finder.hidden=path!=="find";
+        this.finder?.stop();
+        if(path==="find"){
+          frame.hidden=link.hidden=true;
+          frame.src="about:blank";
+          this.finder??=new Finder(finder,()=>this.currentHass,row=>{
+            this.departure=row;
+            this.mapTab.click();
+          });
+          this.finder.start();
+          return;
+        }
         if(path==="est"){
           frame.hidden=link.hidden=true;
           frame.src="about:blank";
@@ -91,7 +105,7 @@ class CanadaTransitPanel extends HTMLElement {
     const root=this.shadowRoot;
     if(!this.currentHass||this.loadingStops||document.hidden||root.querySelector("main").hidden)return;
     this.loadingStops=true;
-    const msg=root.querySelector('[role="status"]');
+    const msg=root.querySelector('main [role="status"]');
     const form=root.querySelector("form");
     form.querySelector("button").disabled=true;
     try{
@@ -162,11 +176,12 @@ class CanadaTransitPanel extends HTMLElement {
       notice.textContent="Could not update phone alerts. Check viewer access and reload.";
     }finally{if(change)this.savingAlert=false}
   }
-  disconnectedCallback(){this.estimates?.stop();clearInterval(this.stopTimer);clearInterval(this.alertTimer)}
+  disconnectedCallback(){this.finder?.stop();this.estimates?.stop();clearInterval(this.stopTimer);clearInterval(this.alertTimer)}
   connectedCallback(){
     this.stopTimer=setInterval(()=>this.loadStops(),120000);
     this.alertTimer=setInterval(()=>this.loadAlerts(),30000);
     this.loadStops();this.loadAlerts();
+    if(!this.shadowRoot.querySelector("#finder").hidden)this.finder?.start();
     if(!this.shadowRoot.querySelector("#estimates").hidden)this.estimates?.start();
   }
   set hass(hass){
@@ -224,7 +239,7 @@ class CanadaTransitPanel extends HTMLElement {
     const root=this.shadowRoot;
     if(root.querySelector("main").hidden)return;
     const q=root.querySelector("main .search").value.trim().toLowerCase();
-    const section=root.querySelector("section");
+    const section=root.querySelector("main section");
     if(this.denied){
       this.last=null;
       section.replaceChildren();

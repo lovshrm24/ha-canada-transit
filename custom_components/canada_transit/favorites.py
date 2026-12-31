@@ -61,7 +61,10 @@ class StopsView(HomeAssistantView):
                 updated={**self.users,user.id:stops}
                 await self.store.async_save(updated)
                 self.users=updated
+                if body.get("ids_only") is True:
+                    return self.json({"favorites":stops})
             items=await asyncio.gather(*(self.lookup(entry,s) for s in stops))
+        items=[{"stop":item["stop"],"departures":item["departures"][:15]} if "departures" in item else item for item in items]
         history=getattr(self.hass,"data",{}).get("canada_transit_history")
         return self.json({"items":items,"history":history.stats if history else None})
 
@@ -73,7 +76,7 @@ class StopsView(HomeAssistantView):
         result={"stop":stop}
         try:
             async with self.semaphore:
-                data=await self.fetch(self.hass,{"source":"winnipeg","stop":stop,
+                data=await self.fetch(self.hass,{"source":"winnipeg","stop":stop,"board":True,
                                                 "api_key":entry.data["api_key"]})
             rows=data["departures"]
             if entry.data["source"]=="winnipeg_fleet":
@@ -81,6 +84,7 @@ class StopsView(HomeAssistantView):
                 if fleet.model:
                     fleet.model.describe_stop(stop,rows,fleet.cards)
             result["departures"]=rows
+            result["cancelled"]=data.get("cancelled",[])
         except Paused:
             result["error"]="Request budget paused. Try again later."
         except Exception as exc:

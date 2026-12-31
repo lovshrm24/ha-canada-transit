@@ -129,7 +129,7 @@ class Fleet:
             self.focus_stop=stop
             rows=self.stop_samples.get(stop,[])
             matches=[r for r in rows if str(r["route"])==query["route"]
-                     and r["scheduled"]==query["scheduled"]
+                     and datetime.fromisoformat(r["scheduled"])==datetime.fromisoformat(query["scheduled"])
                      and (not query.get("trip") or str(r["trip"])==query["trip"])]
             if len(matches)==1:
                 target["update"]=matches[0]
@@ -264,31 +264,35 @@ class Fleet:
         if pause:
             self.message+=" · "+pause
 
+    async def ensure_model(self,session,tick):
+        """Refresh GTFS under self.lock without initiating fleet sampling."""
+        if tick>=self.reload_at:
+            try:
+                async with session.get(GTFS,timeout=25) as response:
+                    response.raise_for_status()
+                    raw=await response.read()
+                model=await self.hass.async_add_executor_job(Model,raw)
+                if self.model is None and self.assignment_store is not None:
+                    try:
+                        self.saved_assignments=await self.assignment_store.async_load() or []
+                    except Exception:
+                        logging.getLogger(__name__).warning("Could not load saved fleet assignments")
+                model.restore_assignments(self.model.dump_assignments() if self.model else self.saved_assignments,datetime.now(TZ))
+                self.model=model
+                self.stop_samples.clear()
+                self.reload_at=tick+86400
+                self.gtfs_warning=""
+            except Exception:
+                self.reload_at=tick+300
+                self.gtfs_warning="GTFS unavailable. Retrying in five minutes."
+
     async def snapshot(self):
         async with self.lock:
             tick=time.monotonic()
             if tick<self.refresh_at and tick<self.poll_at:
                 return self.cache
             session=async_get_clientsession(self.hass)
-            if tick>=self.reload_at:
-                try:
-                    async with session.get(GTFS,timeout=25) as response:
-                        response.raise_for_status()
-                        raw=await response.read()
-                    model=await self.hass.async_add_executor_job(Model,raw)
-                    if self.model is None and self.assignment_store is not None:
-                        try:
-                            self.saved_assignments=await self.assignment_store.async_load() or []
-                        except Exception:
-                            logging.getLogger(__name__).warning("Could not load saved fleet assignments")
-                    model.restore_assignments(self.model.dump_assignments() if self.model else self.saved_assignments,datetime.now(TZ))
-                    self.model=model
-                    self.stop_samples.clear()
-                    self.reload_at=tick+86400
-                    self.gtfs_warning=""
-                except Exception:
-                    self.reload_at=tick+300
-                    self.gtfs_warning="GTFS unavailable. Retrying in five minutes."
+            await self.ensure_model(session,tick)
             if self.model is None:
                 return {"error":self.gtfs_warning}
             now=datetime.now(TZ)

@@ -51,7 +51,7 @@ export class Estimates {
       #estimates.tracking aside button{background:var(--secondary-background-color,#edf4f5)}
     }
     </style>
-    <div class="tools"><strong>Winnipeg · Estimated 0.15.0</strong><input type="search" placeholder="Bus, run, route, garage" aria-label="Find bus or run">
+    <div class="tools"><strong>Winnipeg · Estimated 0.16.0</strong><input type="search" placeholder="Bus, run, route, garage" aria-label="Find bus or run">
     <select aria-label="Movement"><option value="">All movements</option></select>
     <select aria-label="Timing"><option value="">All estimates</option><option value="timed">Live timing</option><option value="historic">Local history</option><option value="assigned">Bus assigned</option><option value="base">Schedule timing</option></select>
     <button>Fit results</button><button class="reset">Reset map</button><button class="toggle">Compact markers</button></div><div class="summary" role="status">Loading Winnipeg schedules…</div>

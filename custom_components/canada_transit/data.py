@@ -14,14 +14,16 @@ def instant(value):
     return dt.astimezone(timezone.utc)
 
 
-def departures(payload, now, limit=15):
+def departures(payload, now, limit=15, board=False):
     schedule = payload.get("stop-schedule", payload.get("stopSchedule",payload))
     if "route-schedules" not in schedule and "routeSchedules" not in schedule:
         raise ValueError("Missing route schedules")
     rows = []
+    cancelled = []
     for group in schedule.get("route-schedules",schedule.get("routeSchedules",[])):
         for item in group.get("scheduled-stops",group.get("scheduledStops",[])):
-            if str(item.get("cancelled")).lower() in ("true","1"):
+            removed = str(item.get("cancelled")).lower() in ("true","1")
+            if removed and not board:
                 continue
             times = item["times"]
             events=[times.get(k) for k in ("departure","arrival") if (times.get(k) or {}).get("scheduled")]
@@ -35,7 +37,12 @@ def departures(payload, now, limit=15):
             arrival_time=instant(eta) if eta else None
             estimate = event.get("estimated")
             due = instant(estimate) if estimate else planned
-            if due < now:
+            if removed or due < now:
+                if board:
+                    route=group["route"]
+                    cancelled.append(dict(route=route.get("key",route.get("number")),
+                                          route_number=route.get("number"),
+                                          scheduled=instant(events[0]["scheduled"]).isoformat(),cancelled=True))
                 continue
             bus=item.get("bus")
             if isinstance(bus,dict):
@@ -56,7 +63,7 @@ def departures(payload, now, limit=15):
                              checked=datetime.now(timezone.utc).timestamp(),
                              delay_seconds=int((due-planned).total_seconds()) if estimate else None))
     rows.sort(key=lambda row: row["due"])
-    return {"next": rows[0] if rows else {}, "departures": rows[:limit], "fleet_map": MAP}
+    return {**({"cancelled": cancelled} if board else {}), "next": rows[0] if rows else {}, "departures": rows[:limit], "fleet_map": MAP}
 
 
 def vehicles(raw, updates, wanted, now):

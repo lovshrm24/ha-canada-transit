@@ -1,0 +1,51 @@
+#finder {
+  flex:1; min-height:0; overflow:auto; background:var(--secondary-background-color,#f2f5f8);
+  --surface:var(--card-background-color,#fff); --ink:var(--primary-text-color,#172e42);
+  --muted:var(--secondary-text-color,#526475); --line:var(--divider-color,#d4dfe7);
+  --blue:#075e9c; --link:var(--primary-color,#075e9c);
+  color:var(--ink); line-height:1.4;
+}
+#finder * {box-sizing:border-box}
+#finder .wrap {max-width:808px; margin:auto; padding:14px 14px 48px}
+#finder button {font:inherit; color:inherit; padding:10px; background:transparent; min-height:42px}
+#finder button:focus-visible {outline:3px solid var(--link);outline-offset:-3px}
+#finder .modes,#finder .line,#finder .filters,#finder .badges,#finder .departure {display:flex;align-items:center;gap:10px}
+#finder .line {justify-content:space-between;flex-wrap:wrap}
+#finder .modes {background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:4px;gap:4px;margin-bottom:14px}
+#finder .modes button {flex:1;font-weight:650}
+#finder .filters {flex-wrap:wrap;gap:6px;margin:12px 0}
+#finder .filters button,#finder .secondary {background:var(--surface);border:1px solid var(--line);font-weight:600;min-width:42px}
+#finder .modes button[aria-pressed=true],#finder .filters button[aria-pressed=true] {background:var(--blue);color:white;border-color:var(--blue)}
+#finder input,#finder select {display:block;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;width:100%;padding:12px;background:var(--surface);color:inherit;margin:10px 0;text-overflow:ellipsis}
+#finder .count,#finder .note,#finder .meta,#finder .street {color:var(--muted);font-size:14px;margin:7px 0}
+#finder .notice:not(:empty),#finder .warning {position:sticky;top:0;z-index:1;background:#fff1cb;color:#644619;padding:10px;border-radius:6px}
+#finder .grow {flex:1;min-width:0;overflow-wrap:anywhere}
+#finder .routes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:8px}
+#finder .route,#finder .stop,#finder .departures {border:1px solid var(--line);background:var(--surface);border-radius:11px;box-shadow:0 2px 4px #162d4810;text-align:left}
+#finder .route {padding:12px;font-weight:550}
+#finder .arrow {font-size:23px;line-height:1;color:var(--muted)}
+#finder .badge,#finder .index {display:inline-grid;place-items:center;background:#052465;color:white;font-size:14px;font-weight:700;min-width:38px;min-height:31px;padding:4px 7px;border-radius:6px}
+#finder .index {background:var(--secondary-background-color,#edf3f9);color:inherit;border-radius:50%;min-width:30px;min-height:30px}
+#finder h2 {font-size:19px;margin:6px 0}
+#finder h2.line {justify-content:flex-start}
+#finder .back {padding:6px 0}
+#finder .back,#finder .action,#finder .secondary {color:var(--link);font-weight:650}
+#finder .cards {display:grid;gap:12px}
+#finder .stop {position:relative}
+#finder .open {width:100%;text-align:left;padding:16px}
+#finder .open .line:first-child {justify-content:flex-start;padding-right:36px}
+#finder .open strong {font-size:18px}
+#finder .street {font-size:15px;margin:5px 0 15px}
+#finder .open .street {padding-right:28px}
+#finder .distance {font-size:14px;color:var(--muted)}
+#finder .badges {gap:5px;flex-wrap:wrap;flex:1 1 160px}
+#finder .action {margin-left:auto;white-space:nowrap}
+#finder .heart {font-size:26px;color:var(--muted);padding:4px;width:44px;line-height:1}
+#finder .stop .heart {position:absolute;top:7px;right:5px}
+#finder .heart[aria-pressed=true] {color:#e53552}
+#finder .departure {text-align:left;width:100%;padding:14px 12px;border-radius:0}
+#finder .departure+.departure {border-top:1px solid var(--line)}
+#finder .when {text-align:right;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+#finder .meta {font-size:13px;margin:2px 0 0;font-weight:450}
+#finder .departures p {padding:12px}
+@media(hover:hover){#finder .open:hover,#finder .route:hover,#finder button.departure:hover {background:color-mix(in srgb,var(--surface),var(--link) 8%)}}

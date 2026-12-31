@@ -87,12 +87,20 @@ class Model:
                     yield from csv.DictReader(io.TextIOWrapper(f,encoding="utf-8-sig"))
             self.calendar={r["service_id"]:r for r in rows("calendar")}
             self.exceptions={(r["service_id"],r["date"]):r["exception_type"] for r in rows("calendar_dates")}
+            routes={r["route_id"]:dict(id=r["route_id"],label=r["route_short_name"] or r["route_id"],
+                        name=r["route_long_name"],color=r.get("route_color"),text=r.get("route_text_color"),
+                        paths=[]) for r in rows("routes")} if "routes.txt" in z.namelist() else {}
+            self.directory={"routes":list(routes.values()),"stops":{}}
+            self.headsigns={}
+            self.extra_calls=defaultdict(list)
+            path_counts=defaultdict(int)
             self.names={}
             self.stops={}
             self.crossings=defaultdict(list)
             for r in rows("stops"):
                 point=(float(r["stop_lat"]),float(r["stop_lon"]))
                 self.stops[r["stop_id"]]=point
+                self.directory["stops"][r["stop_id"]]=[r["stop_name"],*point]
                 self.names.setdefault(point,r["stop_name"])
                 name=re.sub(r"^\w+bound ", "", r["stop_name"].lower()).split(" (")[0]
                 if " at " in name:
@@ -117,12 +125,18 @@ class Model:
                 trip,seq=times.popitem()
                 r=meta[trip]
                 sid=r["service_id"]
+                seq.sort()
+                head=self.headsigns[trip]=r.get("trip_headsign","")
+                route=r["route_id"]
+                ordered=tuple(x[3] for x in seq)
+                path_counts[route,head,r.get("direction_id",""),ordered]+=1
                 if not re.fullmatch(r"\d+-\d+-\d+",r["block_id"]):
+                    for _,_,dep,stop in seq:
+                        self.extra_calls[sid,stop].append((dep,route,None,trip))
                     continue
                 run=r["block_id"].split("-",1)[1]
-                seq.sort()
                 self.trip_calls[trip]=[(stop,dep) for _,_,dep,stop in seq]
-                pattern=(r["shape_id"],tuple(x[3] for x in seq))
+                pattern=(r["shape_id"],ordered)
                 # Ordered stop IDs keep directions, branches and loops separate.
                 fingerprint=blake2s(",".join(pattern[1]).encode(),digest_size=10).hexdigest()
                 self.history_patterns[trip]=(sid,r["route_id"]+"/"+fingerprint)
@@ -134,6 +148,9 @@ class Model:
                 self.blocks[sid][run].append((departures[0],arrivals[-1],trip,r["route_id"],path,departures,arrivals))
                 for _,arr,dep,stop in seq:
                     self.calls[sid,stop].append((dep,r["route_id"],run,trip))
+            for route,head,direction,ordered in sorted(path_counts,key=path_counts.get,reverse=True):
+                if route in routes:
+                    routes[route]["paths"].append(dict(head=head,direction=direction,stops=ordered))
             for runs in self.blocks.values():
                 for trips in runs.values():
                     trips.sort()

@@ -1,0 +1,20 @@
+{
+  "domain": "canada_transit",
+  "name": "Canada Transit",
+  "codeowners": [
+    "@lovshrm24"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
+  "documentation": "https://github.com/lovshrm24/ha-canada-transit#readme",
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "pypdf==6.21.4",
+    "gtfs-realtime-bindings==1.0.0"
+  ],
+  "version": "0.15.0",
+  "issue_tracker": "https://github.com/lovshrm24/ha-canada-transit/issues"
+}

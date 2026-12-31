@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Canada Transit",
+        "data": {
+          "source": "Transit source"
+        },
+        "description": "Choose winnipeg_fleet for citywide estimates or winnipeg for departures at one stop. Calgary and gtfs use reported coordinates."
+      },
+      "details": {
+        "title": "Tracking settings",
+        "description": "Background stop checks are off by default. Change polling and budget in the fleet settings. For GPS feeds enter up to 50 IDs or * for all.",
+        "data": {
+          "stop": "Stop number",
+          "api_key": "Winnipeg Transit API key",
+          "route": "Route filter",
+          "interval": "Refresh interval in seconds",
+          "vehicles": "Vehicle IDs or * for all",
+          "agency": "Agency name",
+          "positions": "HTTPS GTFS Realtime VehiclePositions URL (protobuf)",
+          "updates": "Optional HTTPS TripUpdates URL (protobuf)"
+        }
+      }
+    },
+    "error": {
+      "invalid": "Check the stop, agency, vehicle list and HTTPS URLs.",
+      "cannot_connect": "Check credentials, stop, CSV and feed format. Vehicle data older than ten minutes is rejected.",
+      "paused": "Winnipeg request budget reached or provider cooldown active. Try again later."
+    },
+    "abort": {
+      "already_configured": "Already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Shared Winnipeg API budget",
+        "description": "Shared rolling limits for this Home Assistant installation. Maximum 90 calls in any 60 seconds. Winnipeg allows 100 per minute per IP. Lower this setting if other apps use more than 10. Each stop costs one request.",
+        "data": {
+          "batch": "Maximum stops per batch",
+          "daily": "Calls per 24 hours",
+          "hourly": "Calls per hour",
+          "minute": "Calls per minute",
+          "period": "Minimum seconds between batches",
+          "background": "Check Winnipeg stops when the map is closed",
+          "viewers": "Transit viewers (includes fleet and run-card details)"
+        }
+      }
+    },
+    "abort": {
+      "fleet_only": "Configure the Winnipeg estimated fleet entry to change the shared Winnipeg request budget."
+    }
+  }
+}

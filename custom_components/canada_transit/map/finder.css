@@ -49,3 +49,11 @@
 #finder .meta {font-size:13px;margin:2px 0 0;font-weight:450}
 #finder .departures p {padding:12px}
 @media(hover:hover){#finder .open:hover,#finder .route:hover,#finder button.departure:hover {background:color-mix(in srgb,var(--surface),var(--link) 8%)}}
+#finder .sources {display:grid;gap:8px;margin:10px 0}
+#finder .sources small {display:block;font-size:13px;font-weight:400;color:var(--muted)}
+#finder summary {padding:6px 0;color:var(--link);cursor:pointer;font-weight:600}
+#finder .pin-map {height:clamp(230px,45dvh,520px);position:relative;isolation:isolate;background:#e5eee9;border-radius:10px;color:#17334a}
+#finder .pin-map a {padding:0}
+#finder .pin-map .leaflet-control-attribution {font-size:11px}
+#finder .pin-map .leaflet-control-zoom a {border-radius:0;font-size:20px}
+#finder .confirm {display:block;width:100%;margin-top:12px;background:var(--blue);color:white;font-weight:650}

@@ -1,3 +1,6 @@
+import {localMap} from "./local.js?v=062";
+import * as L from "./leaflet-src.esm.js";
+
 // All route and proximity searches run locally on the user's device.
 const node=(tag,cls="",text="")=>{
   const el=document.createElement(tag);
@@ -30,6 +33,36 @@ function badge(route,id){
 }
 const matches=(q,...fields)=>q.trim().toLowerCase().split(/\s+/).every(term=>fields.join(" ").toLowerCase().includes(term));
 
+function validPoint(lat,lon){
+  return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
+}
+
+// Only surface GPS trackers explicitly linked to the signed-in person's account.
+// The caller chooses a source. Never infer the user's position from Home or other users.
+function personalLocations(hass){
+  const id=hass.user?.id,states=hass.states||{};
+  if(!id)return [];
+  const locations=new Map();
+  for(const [key,person] of Object.entries(states)){
+    if(!key.startsWith("person.")||person.attributes?.user_id!==id)continue;
+    const {device_trackers,source}=person.attributes;
+    const ids=new Set(Array.isArray(device_trackers)?device_trackers:[]);
+    if(source)ids.add(source);
+    for(const tracker of ids){
+      if(typeof tracker!=="string"||!tracker.startsWith("device_tracker."))continue;
+      const state=states[tracker],a=state?.attributes;
+      if(!a||["unknown","unavailable"].includes(state.state)||a.canada_transit_vehicle||
+         a.source_type!=="gps"||!validPoint(a.latitude,a.longitude))continue;
+      const updated=Date.parse(state.last_updated);
+      const stamp=Number.isFinite(updated)?new Date(updated).toLocaleString(undefined,
+        {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"time unknown";
+      locations.set(tracker,{tracker,name:a.friendly_name||tracker,stamp,
+        latitude:a.latitude,longitude:a.longitude,accuracy:a.gps_accuracy});
+    }
+  }
+  return [...locations.values()];
+}
+
 export class Finder{
   constructor(host,hass,track){
     this.host=host;
@@ -37,14 +70,24 @@ export class Finder{
     this.track=track;
     const style=document.createElement("link");
     style.rel="stylesheet";
-    style.href=new URL("./finder.css?v=0.16.2",import.meta.url).href;
+    style.href=new URL("./finder.css?v=0.16.3",import.meta.url).href;
     this.view=node("div","wrap");
-    host.replaceChildren(style,this.view);
+    const leaflet=node("link");
+    leaflet.rel="stylesheet";
+    leaflet.href=new URL("./leaflet.css",import.meta.url).href;
+    host.replaceChildren(leaflet,style,this.view);
+  }
+  clearLocation(){
+    this.geo=null;
+    clearTimeout(this.locateTimer);
+    this.pinMap?.remove();
+    this.pinMap=null;
   }
   stop(){
+    this.clearLocation();
+    this.locationMessage="";
     this.session=null;
     this.ticket=null;
-    this.geo=null;
     clearTimeout(this.timer);
     this.near=null;
     this.view.replaceChildren();
@@ -79,11 +122,11 @@ export class Finder{
     this.route=null;
     this.path="";
     this.routeQuery=this.stopQuery="";
-    this.geo=null;
+    this.clearLocation();
     this.near=null;
     this.locationMessage="";
-    this.list();
     if(mode==="location")this.locate();
+    else this.list();
   }
   reset(){
     clearTimeout(this.timer);
@@ -123,7 +166,8 @@ export class Finder{
     }else if(byLocation){
       const line=node("div","line");
       line.append(node("h2","","Nearby stops"),button("Locate again",()=>this.locate(),"secondary"));
-      this.view.append(line,node("div","note",this.locationMessage||"Within 1 km · Your location stays on this device."));
+      this.view.append(line,node("div","note",this.locationMessage));
+      this.locationOptions();
     }
     const showRoutes=!byLocation&&!this.route;
     const search=node("input");
@@ -176,33 +220,104 @@ export class Finder{
     render();
     this.host.scrollTop=scroll;
   }
+  locationOptions(){
+    const box=node("div","sources");
+    const locations=personalLocations(this.hass());
+    for(const {name,tracker,stamp} of locations){
+      const b=button("Use "+name,()=>{
+        // Re-check ownership and availability in case the state changed after render.
+        const fresh=personalLocations(this.hass()).find(s=>s.tracker===tracker);
+        if(!fresh){
+          this.clearLocation();
+          this.near=null;
+          this.locationMessage="That tracker is unavailable. Pick a point on the map.";
+          this.list();
+          return;
+        }
+        this.showNearby(fresh,"Last known location · "+fresh.name+" · Updated "+fresh.stamp);
+      },"secondary");
+      b.append(node("small","","Last known location · Updated "+stamp));
+      box.append(b);
+    }
+    if(!locations.length&&!this.near&&!this.geo){
+      box.append(node("div","note","No linked GPS location available. You can link your phone under Settings → People or pick a point below."));
+    }
+    box.append(button("Pick on map",()=>this.pickOnMap(),"secondary"));
+    if(this.near||this.geo){
+      const details=node("details");
+      details.append(node("summary","","Other location options"),box);
+      this.view.append(details);
+    }else this.view.append(box);
+  }
+  pickOnMap(){
+    this.clearLocation();
+    this.reset();
+    const canvas=node("div","pin-map");
+    canvas.setAttribute("aria-label","Winnipeg street map");
+    const cancel=button("‹  Back to nearby stops",()=>{
+      this.clearLocation();
+      if(!this.near)this.locationMessage="Choose a location or search citywide.";
+      this.list();
+    },"back");
+    const confirm=button("Show stops within 1 km",()=>{
+      const {lat,lng}=this.pinMap.getCenter();
+      this.showNearby({latitude:lat,longitude:lng},"Selected map point · Straight-line distance");
+    },"confirm");
+    this.view.append(cancel,node("h2","","Pick a location"),
+      node("p","note","Tap a street or move the map until the centre dot is where you want to search."),canvas,confirm);
+    const map=this.pinMap=L.map(canvas,{minZoom:10,maxZoom:18,maxBounds:[[49.65,-97.55],[50.15,-96.75]],
+      zoomAnimation:false,attributionControl:true}).setView([49.895,-97.14],12);
+    localMap(map);
+    const area=L.circle(map.getCenter(),{radius:1000,color:"#075e9c",weight:2,interactive:false}).addTo(map);
+    const dot=L.circleMarker(map.getCenter(),{radius:7,color:"white",weight:3,fillColor:"#075e9c",
+      fillOpacity:1,interactive:false}).addTo(map);
+    map.on("move",()=>{area.setLatLng(map.getCenter());dot.setLatLng(map.getCenter())});
+    map.on("click",e=>map.panTo(e.latlng,{animate:false}));
+    requestAnimationFrame(()=>{if(this.pinMap===map)map.invalidateSize()});
+  }
+  showNearby({latitude,longitude,accuracy},source){
+    this.clearLocation();
+    this.stopQuery="";
+    const near=[];
+    for(const id of this.served.keys()){
+      const [,y,x]=this.data.stops[id],distance=metres(latitude,longitude,y,x);
+      if(distance<=1000)near.push({id,distance});
+    }
+    this.near=near.sort((a,b)=>a.distance-b.distance);
+    this.locationMessage=source+(Number.isFinite(accuracy)&&accuracy>0?" · Accuracy about "+Math.round(accuracy)+" m":"");
+    this.list();
+  }
   locate(){
+    this.clearLocation();
     const token=this.geo={};
     this.near=null;
     this.stopQuery="";
     const fail=message=>{
       if(this.geo!==token)return;
-      this.locationMessage=message+" Search citywide below or use By Route.";
+      this.clearLocation();
+      this.locationMessage=message+" Choose a location below or search citywide.";
       this.list();
     };
-    if(!window.isSecureContext||!navigator.geolocation){
-      fail("Location needs HTTPS or a supported Home Assistant app.");return;
+    if(!window.isSecureContext){
+      fail(location.protocol==="http:"?"This screen is using HTTP. Direct GPS needs HTTPS.":
+        "Direct GPS is unavailable in this connection.");
+      return;
+    }
+    if(!navigator.geolocation?.getCurrentPosition){
+      fail("This app view does not provide browser location.");return;
     }
     this.locationMessage="Finding your location on this device…";
     this.list();
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-      if(this.geo!==token)return;
-      const near=[];
-      for(const id of this.served.keys()){
-        const [,y,x]=this.data.stops[id],distance=metres(coords.latitude,coords.longitude,y,x);
-        if(distance<=1000)near.push({id,distance});
-      }
-      this.near=near.sort((a,b)=>a.distance-b.distance);
-      this.locationMessage="Straight-line distance · Location stays on this device."+
-        (coords.accuracy>100?" Accuracy about "+Math.round(coords.accuracy)+" m.":"");
-      this.list();
-    },err=>fail(err.code===1?"Allow location in your browser or app settings, then tap Locate again.":"Couldn’t get your location. Check GPS and try again."),
-    {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+    this.locateTimer=setTimeout(()=>fail("Location timed out."),17000);
+    try{
+      navigator.geolocation.getCurrentPosition(({coords})=>{
+        if(this.geo!==token)return;
+        if(!validPoint(coords?.latitude,coords?.longitude)){fail("No valid GPS coordinates received.");return}
+        this.showNearby(coords,"This device · Straight-line distance");
+      },err=>fail(err.code===1?"Allow location in your browser or app settings, then tap Locate again.":
+        err.code===3?"Location timed out.":"Couldn’t get your location. Check GPS and try again."),
+      {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+    }catch{fail("This app view could not start browser location.")}
   }
   heart(id){
     const el=button("",async()=>{
@@ -230,7 +345,7 @@ export class Finder{
   card({id,index,distance}){
     const card=node("div","stop");
     const open=()=>{
-      this.geo=null;
+      this.clearLocation();
       this.scroll=this.host.scrollTop;
       this.id=id;
       this.filter="";

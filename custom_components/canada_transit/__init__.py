@@ -118,7 +118,7 @@ async def async_setup(hass, config):
     async_track_time_interval(hass, scan_cards, timedelta(minutes=5))
     # Browsers keep custom elements registered for a document's lifetime.
     # Each panel build needs its own element name as well as a fresh module URL.
-    build = "0.16.2"
+    build = "0.16.3"
     assets = f"/canada_transit_assets/v{build}"
     element = "canada-transit-panel-v" + build.replace(".", "-")
     url = f"{assets}/panel.js"

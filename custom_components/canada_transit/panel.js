@@ -1,6 +1,6 @@
-import {Finder} from "./map/finder.js?v=0.16.2";
-import {Estimates,historyLabel} from "./map/estimates.js?v=0.16.2";
-const build="0.16.2";
+import {Finder} from "./map/finder.js?v=0.16.3";
+import {Estimates,historyLabel} from "./map/estimates.js?v=0.16.3";
+const build="0.16.3";
 const panelName="canada-transit-panel-v"+build.replaceAll(".","-");
 class CanadaTransitPanel extends HTMLElement {
   constructor() {

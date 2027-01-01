@@ -15,6 +15,6 @@
     "pypdf==6.21.4",
     "gtfs-realtime-bindings==1.0.0"
   ],
-  "version": "0.16.2",
+  "version": "0.16.3",
   "issue_tracker": "https://github.com/lovshrm24/ha-canada-transit/issues"
 }

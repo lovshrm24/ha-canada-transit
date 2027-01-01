@@ -13,7 +13,7 @@ Back up before the first HACS install and keep edits in GitHub. HACS replaces in
 
 ## Confirm an update
 
-Version 0.16.2 uses a separate browser component name and asset path for each release so an earlier session cannot register the old tabs under the new name. Look for v0.16.2 beside Winnipeg Transit. You can also open the finder from **My stops → Browse routes and nearby stops**. Open **Transit → Find a stop** after restarting Home Assistant Core and refreshing the browser. If the old panel stays visible, check the version in `/config/custom_components/canada_transit/manifest.json`. If the installed file is old, use HACS **Update information** and **Redownload** for the latest release, then restart Core. If the version is current, try a fresh browser window or reset the Companion App frontend cache.
+Version 0.16.3 uses a separate browser component name and asset path for each release so an earlier session cannot register the old tabs under the new name. Look for v0.16.3 beside Winnipeg Transit. You can also open the finder from **My stops → Browse routes and nearby stops**. Open **Transit → Find a stop** after restarting Home Assistant Core and refreshing the browser. If the old panel stays visible, check the version in `/config/custom_components/canada_transit/manifest.json`. If the installed file is old, use HACS **Update information** and **Redownload** for the latest release, then restart Core. If the version is current, try a fresh browser window or reset the Companion App frontend cache.
 
 ## Set up
 
@@ -25,12 +25,15 @@ Version 0.16.2 uses a separate browser component name and asset path for each re
 - The local history database stays outside the component folder. It learns from existing predictions, with no additional requests. The active service date, route and time of day affect coverage. Personal stops and alert preferences are stored locally.
 - External WTLive views and optional timetable links use third-party services. This project is independent of Winnipeg Transit and WTLive.
 
-## Find a stop in 0.16.2
+## Find a stop in 0.16.3
 
 Open **Transit → Find a stop** from an administrator account or an account listed in the Winnipeg fleet's Transit viewers.
 
 - **By Route** lists all routes in the downloaded Winnipeg GTFS schedule. Search by number or name, then pick a route. The initial list combines all stops from both directions and all branches. Choose a destination and starting point in the dropdown to see stops in travel order for a particular trip pattern.
-- **By Location** requests location when selected. Allow location for the Home Assistant Companion App or use a browser over HTTPS. Stops within 1 km appear nearest first, with straight-line distances. Choose **Locate again** after moving. The panel calculates distances on your device and sends no GPS coordinates to Home Assistant or Winnipeg Transit. If positioning fails, search citywide by street or stop number.
+- **By Location** lists stops within a straight-line radius of 1 km, nearest first. Choose **Locate again** to request a fresh location from this device. Direct GPS needs a secure connection, web location support and permission. Even with remote access enabled, the Companion App can load a local HTTP address while on home Wi-Fi.
+- If direct GPS is unavailable, choose **Use [phone name]** to search around a linked GPS tracker's last known position. Check the update timestamp first. This reads the existing Home Assistant state once and does not request a new GPS fix. If multiple phones are linked, select the one you are carrying. If direct GPS works, these choices are under **Other location options**.
+- To make a phone available, enable location for the Companion App, check its location sensors and select its GPS device tracker for your own profile under **Settings → People**. Your tracker needs GPS coordinates and a link to the signed-in person. A home/away status alone is insufficient.
+- **Pick on map** works without GPS. Move the map or tap to position the centre marker, then choose **Show stops within 1 km**. The finder calculates distances locally. It sends no coordinates to Winnipeg Transit, requests no extra transit API calls for location, and does not enable background tracking.
 - Choose the heart to add or remove a personal stop under **My stops**. Adding a stop may check it against the API.
 - Open any stop to see **All routes** together. Tap a route to filter. **Next 2 hours** checks for Winnipeg Transit estimates every two minutes while visible. It shares the cache and API budget with My stops. Scheduled trips can still appear without a live estimate. Select a departure to open the Estimates map when the fleet is configured.
 - **Full day** shows the published timetable for the selected Winnipeg date, including overnight trips from the previous service day. This view does not reflect live cancellations or delays. Coverage depends on the dates and routes in the current feed.

@@ -1,0 +1,152 @@
+name: Publish Canada Transit
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: canada-transit-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Validate complete ZIP and prepare release
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import ast, json, os, re, shutil, stat, subprocess, tempfile, zipfile
+          from pathlib import Path
+
+          def check(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          def version(s):
+              check(isinstance(s, str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}", s),
+                    "Use a numeric manifest version like 0.16.1.")
+              return tuple(map(int, s.split(".")))
+
+          base = Path("custom_components/canada_transit")
+          manifest = base / "manifest.json"
+          current = json.loads(manifest.read_bytes())["version"]
+          version(current)
+          zips = list(Path(".").glob("*.zip"))
+          # A manual re-run can finish a release after a successful atomic push.
+          if not zips and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+              tag = "v" + current
+              check(tag in git("tag", "--points-at", "HEAD").splitlines() and
+                    git("log", "-1", "--format=%s") == "Publish Canada Transit " + tag,
+                    "Upload one complete integration ZIP at the repository root.")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  print("tag=" + tag, file=out)
+                  print("retry=true", file=out)
+              raise SystemExit(0)
+          check(len(zips) == 1, "Keep just one .zip at the repository root and run again.")
+          src = zips[0]
+          check(src.is_file() and not src.is_symlink() and src.stat().st_size <= 20_000_000, "Invalid ZIP file.")
+          check(not any(p.is_symlink() for p in [base.parent, base, Path("README.md"), Path("hacs.json")]),
+                "Unexpected symbolic link in the repository.")
+          required = {"__init__.py", "manifest.json", "config_flow.py", "strings.json",
+                      "panel.js", "finder.py", "map/finder.js", "map/finder.css",
+                      "map/estimates.js", "map/local.js", "map/leaflet-src.esm.js",
+                      "map/leaflet.css", "map/streets.js", "map/LICENSE", "translations/en.json",
+                      "alerts.py", "budget.py", "cards.py", "data.py", "device_tracker.py",
+                      "estimates.py", "favorites.py", "fleet.py", "history.py", "runs.py", "sensor.py"}
+          with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(src) as archive:
+              stage = Path(tmp)
+              members = archive.infolist()
+              check(len(members) <= 300 and sum(m.file_size for m in members) <= 40_000_000,
+                    "ZIP exceeds the integration package limits.")
+              seen = set()
+              for m in members:
+                  name = m.filename
+                  parts = name.removesuffix("/").split("/")
+                  check(all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part) for part in parts)
+                        and name.casefold() not in seen and not m.flag_bits & 1
+                        and stat.S_IFMT(m.external_attr >> 16) in (0, stat.S_IFREG, stat.S_IFDIR),
+                        "Unsafe ZIP member or duplicate name.")
+                  seen.add(name.casefold())
+                  if m.is_dir():
+                      continue
+                  path = Path(name)
+                  check(name in ("README.md", "hacs.json") or
+                        (base in path.parents and (path.suffix in (".py", ".js", ".css", ".json", ".png")
+                          or path.name == "LICENSE")), "Unexpected file. Use the original HACS ZIP.")
+                  blob = archive.read(m)
+                  check(blob.strip(), "Empty file in ZIP.")
+                  if path.suffix == ".py":
+                      ast.parse(blob)
+                  elif path.suffix == ".js":
+                      subprocess.run(["node", "--input-type=module", "--check"], input=blob, check=True)
+                  elif path.suffix == ".json":
+                      json.loads(blob)
+                  target = stage / path
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(blob)
+
+              check(all((stage / base / f).is_file() for f in required), "Incomplete Canada Transit package.")
+              info = json.loads((stage / manifest).read_bytes())
+              check(info["domain"] == "canada_transit" and info.get("config_flow") is True, "Wrong integration.")
+              new = info["version"]
+              check(version(new) > version(current), "Upload a newer version than " + current + ".")
+              tag = "v" + new
+              check(not git("tag", "--list", tag), "This version already has a tag.")
+              for f in ("__init__.py", "panel.js", "map/estimates.js", "map/finder.js"):
+                  check(new in (stage / base / f).read_text(), "Version mismatch in " + f)
+              check("Find a stop" in (stage / base / "panel.js").read_text(), "Missing Find a stop panel.")
+              hacs = json.loads((stage / "hacs.json").read_bytes())
+              check(hacs.get("name") == "Canada Transit" and not hacs.get("zip_release")
+                    and not hacs.get("content_in_root"), "Wrong HACS layout.")
+              # Replace only the managed component. Preserve workflows and other project files.
+              shutil.rmtree(base)
+              shutil.copytree(stage / base, base)
+              for name in ("hacs.json", "README.md"):
+                  if (stage / name).is_file():
+                      shutil.copyfile(stage / name, name)
+          src.unlink()
+          subprocess.run(["git", "add", "-A", "--", str(base), "README.md", "hacs.json"], check=True)
+          subprocess.run(["git", "--literal-pathspecs", "add", "-u", "--", str(src)], check=True)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("tag=" + tag, file=out)
+          PY
+
+      - name: Push the versioned files and matching tag together
+        if: steps.package.outputs.retry != 'true'
+        env:
+          TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish Canada Transit $TAG"
+          git tag "$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+
+      - name: Publish the HACS release
+        env:
+          TAG: ${{ steps.package.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --latest --title "Canada Transit $TAG" \
+              --notes "Install this version in HACS, restart Home Assistant Core, then reopen Transit."
+          fi
+          gh release view "$TAG" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

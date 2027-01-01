@@ -15,7 +15,7 @@ export class Estimates {
     this.getHass=getHass;
     this.rows=[];
     this.markers=new Map();
-    host.innerHTML=`<link rel="stylesheet" href="/canada_transit_assets/map/leaflet.css">
+    host.innerHTML=`<link rel="stylesheet" href="${new URL("./leaflet.css",import.meta.url).href}">
     <style>
     #estimates:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
     #estimates .tools{padding:6px 12px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
@@ -51,7 +51,7 @@ export class Estimates {
       #estimates.tracking aside button{background:var(--secondary-background-color,#edf4f5)}
     }
     </style>
-    <div class="tools"><strong>Winnipeg · Estimated 0.16.0</strong><input type="search" placeholder="Bus, run, route, garage" aria-label="Find bus or run">
+    <div class="tools"><strong>Winnipeg · Estimated 0.16.2</strong><input type="search" placeholder="Bus, run, route, garage" aria-label="Find bus or run">
     <select aria-label="Movement"><option value="">All movements</option></select>
     <select aria-label="Timing"><option value="">All estimates</option><option value="timed">Live timing</option><option value="historic">Local history</option><option value="assigned">Bus assigned</option><option value="base">Schedule timing</option></select>
     <button>Fit results</button><button class="reset">Reset map</button><button class="toggle">Compact markers</button></div><div class="summary" role="status">Loading Winnipeg schedules…</div>

@@ -116,7 +116,12 @@ async def async_setup(hass, config):
 
     hass.async_create_background_task(scan_cards(), "Canada Transit PDF import")
     async_track_time_interval(hass, scan_cards, timedelta(minutes=5))
-    url = "/canada_transit_assets/panel.js"
+    # Browsers keep custom elements registered for a document's lifetime.
+    # Each panel build needs its own element name as well as a fresh module URL.
+    build = "0.16.2"
+    assets = f"/canada_transit_assets/v{build}"
+    element = "canada-transit-panel-v" + build.replace(".", "-")
+    url = f"{assets}/panel.js"
     hass.http.register_view(EstimateView(hass))
     stops = StopsView(hass,fetch)
     hass.http.register_view(stops)
@@ -127,12 +132,12 @@ async def async_setup(hass, config):
     hass.http.register_view(alerts)
     async_track_time_interval(hass, alerts.tick, timedelta(seconds=10))
     await hass.http.async_register_static_paths([
-        StaticPathConfig("/canada_transit_assets/map", str(Path(__file__).with_name("map")), False),
+        StaticPathConfig(f"{assets}/map", str(Path(__file__).with_name("map")), False),
         StaticPathConfig(url, str(Path(__file__).with_name("panel.js")), False)
     ])
     await panel_custom.async_register_panel(
-        hass, frontend_url_path="canada-transit", webcomponent_name="canada-transit-panel",
-        sidebar_title="Transit", sidebar_icon="mdi:bus", module_url=url+"?v=0160", embed_iframe=False,
+        hass, frontend_url_path="canada-transit", webcomponent_name=element,
+        sidebar_title="Transit", sidebar_icon="mdi:bus", module_url=url, embed_iframe=False,
         require_admin=False)
     return True
 

@@ -37,7 +37,7 @@ export class Finder{
     this.track=track;
     const style=document.createElement("link");
     style.rel="stylesheet";
-    style.href=new URL("./finder.css?v=0160",import.meta.url).href;
+    style.href=new URL("./finder.css?v=0.16.2",import.meta.url).href;
     this.view=node("div","wrap");
     host.replaceChildren(style,this.view);
   }

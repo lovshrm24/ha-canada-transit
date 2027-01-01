@@ -1,5 +1,7 @@
-import {Finder} from "./map/finder.js?v=0160";
-import {Estimates,historyLabel} from "./map/estimates.js?v=0160";
+import {Finder} from "./map/finder.js?v=0.16.2";
+import {Estimates,historyLabel} from "./map/estimates.js?v=0.16.2";
+const build="0.16.2";
+const panelName="canada-transit-panel-v"+build.replaceAll(".","-");
 class CanadaTransitPanel extends HTMLElement {
   constructor() {
     super();
@@ -32,8 +34,9 @@ class CanadaTransitPanel extends HTMLElement {
     .historical{font-size:14px;padding:6px 10px;margin-top:6px;border-left:3px solid #9071ca;background:#9071ca16}
     article:after{content:"";display:block;clear:both}
     article a{color:var(--primary-color);display:inline-block;padding:0}
-    </style><header><button aria-label="Menu">☰</button>Winnipeg Transit<a target="_blank" rel="noopener noreferrer" hidden>Open WTLive ↗</a></header>
+    </style><header><button aria-label="Menu">☰</button>Winnipeg Transit <small style="font-size:12px;font-weight:400">v${build}</small><a target="_blank" rel="noopener noreferrer" hidden>Open WTLive ↗</a></header>
     <nav></nav><div id="finder" hidden></div><div id="estimates" hidden></div><div id="fleet" style="overflow:auto" hidden></div><main><p>Configured stops · Scheduled movements, Winnipeg time. Garage refers to the run.</p>
+    <button type="button" class="browse" style="background:#075e9c;color:white;margin-bottom:12px">Browse routes and nearby stops ›</button>
     <form><input aria-label="Stop number" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required placeholder="Stop number, e.g. 10641">
     <button type="submit" style="background:#006e68;color:white">Add stop</button></form>
     <p role="status"></p><div class="saved" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
@@ -58,6 +61,10 @@ class CanadaTransitPanel extends HTMLElement {
       const btn=document.createElement("button");
       btn.textContent=name;
       if(path==="est")this.mapTab=btn;
+      if(path==="find")root.querySelector("main .browse").onclick=()=>{
+        btn.scrollIntoView({block:"nearest",inline:"nearest"});
+        btn.click();
+      };
       btn.classList.toggle("active",!path);
       btn.onclick=()=>{
         root.querySelector("nav .active").classList.remove("active");
@@ -306,4 +313,4 @@ class CanadaTransitPanel extends HTMLElement {
     if(!section.childElementCount)section.textContent="No matching departures. Check your configured Winnipeg stops.";
   }
 }
-if(!customElements.get("canada-transit-panel"))customElements.define("canada-transit-panel",CanadaTransitPanel);
+if(!customElements.get(panelName))customElements.define(panelName,CanadaTransitPanel);

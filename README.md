@@ -11,6 +11,10 @@ Canada Transit for Home Assistant with Winnipeg bus estimates, stops and arrival
 
 Back up before the first HACS install and keep edits in GitHub. HACS replaces integration files when updating. If an update is missing, choose **Update information** on the HACS repository, install the available update, then restart Core. With no tags or releases, HACS tracks the default branch. If using versioned releases, update the manifest version and publish the matching GitHub Release. A tag alone is insufficient.
 
+## Confirm an update
+
+Version 0.16.2 uses a separate browser component name and asset path for each release so an earlier session cannot register the old tabs under the new name. Look for v0.16.2 beside Winnipeg Transit. You can also open the finder from **My stops → Browse routes and nearby stops**. Open **Transit → Find a stop** after restarting Home Assistant Core and refreshing the browser. If the old panel stays visible, check the version in `/config/custom_components/canada_transit/manifest.json`. If the installed file is old, use HACS **Update information** and **Redownload** for the latest release, then restart Core. If the version is current, try a fresh browser window or reset the Companion App frontend cache.
+
 ## Set up
 
 - Select **winnipeg_fleet** for the Transit sidebar and enter a [Winnipeg Transit API key](https://api.winnipegtransit.com/home/users/new) privately during setup. Wait for the GTFS download. Open Transit → My stops to add a five-digit stop. Select a departure to view the map. Reload the browser after upgrades.
@@ -21,7 +25,7 @@ Back up before the first HACS install and keep edits in GitHub. HACS replaces in
 - The local history database stays outside the component folder. It learns from existing predictions, with no additional requests. The active service date, route and time of day affect coverage. Personal stops and alert preferences are stored locally.
 - External WTLive views and optional timetable links use third-party services. This project is independent of Winnipeg Transit and WTLive.
 
-## Find a stop in 0.16.0
+## Find a stop in 0.16.2
 
 Open **Transit → Find a stop** from an administrator account or an account listed in the Winnipeg fleet's Transit viewers.
 
